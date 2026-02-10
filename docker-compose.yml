@@ -1,0 +1,156 @@
+version: '2.1'
+
+services:
+  sql-client:
+    image: fhueske/flink-sql-training-client:2-FLINK-1.11-scala_2.11
+    build: ./images/client-image
+    command: "java -classpath /opt/data/data-producer.jar com.ververica.sql_training.data_producer.TaxiRecordProducer --input file /opt/data --output kafka kafka:9092 --speedup 10.0"
+    depends_on:
+      - kafka
+      - jobmanager
+      - mysql
+      - minio
+    environment:
+      FLINK_JOBMANAGER_HOST: jobmanager
+      ZOOKEEPER_CONNECT: zookeeper
+      KAFKA_BOOTSTRAP: kafka
+      MYSQL_HOST: mysql
+    volumes:
+      - ./lib/flink-parquet_2.11-1.11.1.jar:/opt/flink/lib/flink-parquet_2.11-1.11.1.jar
+      - ./lib/hadoop-client-3.3.6.jar:/opt/flink/lib/hadoop-client-3.3.6.jar
+      - ./lib/hadoop-common-3.3.6.jar:/opt/flink/lib/hadoop-common-3.3.6.jar
+      - ./lib/hadoop-hdfs-3.3.6.jar:/opt/flink/lib/hadoop-hdfs-3.3.6.jar
+      - ./lib/woodstox-core-6.5.1.jar:/opt/flink/lib/woodstox-core-6.5.1.jar
+      - ./lib/stax2-api-4.2.1.jar:/opt/flink/lib/stax2-api-4.2.1.jar
+      - ./lib/parquet-encoding-1.12.3.jar:/opt/flink/lib/parquet-encoding-1.12.3.jar
+      - ./lib/parquet-format-2.9.0.jar:/opt/flink/lib/parquet-format-2.9.0.jar
+      - ./lib/parquet-hadoop-1.12.3.jar:/opt/flink/lib/parquet-hadoop-1.12.3.jar
+      - ./lib/parquet-column-1.12.3.jar:/opt/flink/lib/parquet-column-1.12.3.jar
+      - ./lib/parquet-common-1.12.3.jar:/opt/flink/lib/parquet-common-1.12.3.jar
+      - ./lib/hadoop-shaded-guava-1.2.0.jar:/opt/flink/lib/hadoop-shaded-guava-1.2.0.jar
+      - ./data/for_analysis_data.parquet:/opt/data/for_analysis_data.parquet
+      - ./data/sample_rides.parquet:/opt/data/sample_rides.parquet
+      - ./data/trip_fare_1.csv:/opt/data/trip_fare_1.csv
+      - ./data/trip_fare:/opt/data/trip_fare
+
+  jobmanager:
+    image: fhueske/flink-sql-training-flink-s3:1.11.1-scala_2.11
+    build: ./images/flink-image
+    hostname: "jobmanager"
+    expose:
+      - "6123"
+    ports:
+      - "8081:8081"
+    command: jobmanager
+    environment:
+      - JOB_MANAGER_RPC_ADDRESS=jobmanager
+    volumes:
+      - ./lib/flink-parquet_2.11-1.11.1.jar:/opt/flink/lib/flink-parquet_2.11-1.11.1.jar
+      - ./lib/hadoop-client-3.3.6.jar:/opt/flink/lib/hadoop-client-3.3.6.jar
+      - ./lib/hadoop-common-3.3.6.jar:/opt/flink/lib/hadoop-common-3.3.6.jar
+      - ./lib/hadoop-hdfs-3.3.6.jar:/opt/flink/lib/hadoop-hdfs-3.3.6.jar
+      - ./lib/woodstox-core-6.5.1.jar:/opt/flink/lib/woodstox-core-6.5.1.jar
+      - ./lib/stax2-api-4.2.1.jar:/opt/flink/lib/stax2-api-4.2.1.jar
+      - ./lib/parquet-encoding-1.12.3.jar:/opt/flink/lib/parquet-encoding-1.12.3.jar
+      - ./lib/parquet-format-2.9.0.jar:/opt/flink/lib/parquet-format-2.9.0.jar
+      - ./lib/parquet-hadoop-1.12.3.jar:/opt/flink/lib/parquet-hadoop-1.12.3.jar
+      - ./lib/parquet-column-1.12.3.jar:/opt/flink/lib/parquet-column-1.12.3.jar
+      - ./lib/parquet-common-1.12.3.jar:/opt/flink/lib/parquet-common-1.12.3.jar
+      - ./lib/hadoop-shaded-guava-1.2.0.jar:/opt/flink/lib/hadoop-shaded-guava-1.2.0.jar
+      - ./data/for_analysis_data.parquet:/opt/data/for_analysis_data.parquet
+      - ./data/sample_rides.parquet:/opt/data/sample_rides.parquet
+      - ./data/trip_fare:/opt/data/trip_fare
+
+
+
+  taskmanager:
+    image: fhueske/flink-sql-training-flink-s3:1.11.1-scala_2.11
+    build: ./images/flink-image
+    expose:
+      - "6121"
+      - "6122"
+    depends_on:
+      - jobmanager
+    command: taskmanager
+    links:
+      - jobmanager:jobmanager
+    environment:
+      - JOB_MANAGER_RPC_ADDRESS=jobmanager
+    volumes:
+      - ./lib/flink-parquet_2.11-1.11.1.jar:/opt/flink/lib/flink-parquet_2.11-1.11.1.jar
+      - ./lib/hadoop-client-3.3.6.jar:/opt/flink/lib/hadoop-client-3.3.6.jar
+      - ./lib/hadoop-common-3.3.6.jar:/opt/flink/lib/hadoop-common-3.3.6.jar
+      - ./lib/hadoop-hdfs-3.3.6.jar:/opt/flink/lib/hadoop-hdfs-3.3.6.jar
+      - ./lib/woodstox-core-6.5.1.jar:/opt/flink/lib/woodstox-core-6.5.1.jar
+      - ./lib/stax2-api-4.2.1.jar:/opt/flink/lib/stax2-api-4.2.1.jar
+      - ./lib/parquet-encoding-1.12.3.jar:/opt/flink/lib/parquet-encoding-1.12.3.jar
+      - ./lib/parquet-format-2.9.0.jar:/opt/flink/lib/parquet-format-2.9.0.jar
+      - ./lib/parquet-hadoop-1.12.3.jar:/opt/flink/lib/parquet-hadoop-1.12.3.jar
+      - ./lib/parquet-column-1.12.3.jar:/opt/flink/lib/parquet-column-1.12.3.jar
+      - ./lib/parquet-common-1.12.3.jar:/opt/flink/lib/parquet-common-1.12.3.jar
+      - ./lib/hadoop-shaded-guava-1.2.0.jar:/opt/flink/lib/hadoop-shaded-guava-1.2.0.jar
+      - ./data/for_analysis_data.parquet:/opt/data/for_analysis_data.parquet
+      - ./data/sample_rides.parquet:/opt/data/sample_rides.parquet
+      - ./data/trip_fare:/opt/data/trip_fare
+
+
+
+  zookeeper:
+    image: wurstmeister/zookeeper:latest
+    ports:
+      - "2181:2181"
+
+  kafka:
+    image: wurstmeister/kafka:2.12-2.2.1
+    ports:
+      - "9092:9092"
+    depends_on:
+      - zookeeper
+    environment:
+
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:9092
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9092
+
+      KAFKA_ADVERTISED_HOST_NAME: "kafka"
+      KAFKA_ADVERTISED_PORT: "9092"
+      HOSTNAME_COMMAND: "route -n | awk '/UG[ \t]/{print $$2}'"
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_CREATE_TOPICS: "Rides:1:1, Fares:1:1, DriverChanges:1:1, trips_raw:1:1"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+
+  mysql:
+    image: mysql:8.0.19
+    command: --default-authentication-plugin=mysql_native_password
+    environment:
+      MYSQL_USER: "flink"
+      MYSQL_PASSWORD: "secret"
+      MYSQL_DATABASE: "flinksql"
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+    volumes:
+      - ./mysql:/docker-entrypoint-initdb.d
+
+  minio:
+    image: minio/minio:latest
+    entrypoint: sh
+    command: -c 'mkdir -p /data/sql-training && /usr/bin/minio server /data'
+    environment:
+      - MINIO_ACCESS_KEY=flink-sql
+      - MINIO_SECRET_KEY=flink-sql
+    expose:
+      - "9000"
+    ports:
+      - "9000:9000"
+  kafka-ui:
+    image: provectuslabs/kafka-ui:latest
+    ports:
+      - "8085:8080"
+    depends_on:
+      - kafka
+      - zookeeper
+    environment:
+      - KAFKA_CLUSTERS_0_NAME=local
+      - KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS=kafka:9092
+      - KAFKA_CLUSTERS_0_ZOOKEEPER=zookeeper:2181
+
+
